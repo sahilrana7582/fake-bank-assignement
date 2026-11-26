@@ -4,15 +4,15 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 
 // Body OUR API RECEIVES on POST /v1/deposits (from the customer app).
-// Each field gives at most one error: @Pattern/@Min/@Max skip null values, which @NotNull reports.
+// Each field gives at most one error: @Min/@Max skip null values, which @NotNull reports.
 public record CreateDepositRequest(
 
         @NotBlank(message = "Customer reference is required")
         String customerRef,
 
+        // Format (9 to 18 digits) is checked in DepositService.
         @NotNull(message = "Source account is required")
         String sourceAccount,
 

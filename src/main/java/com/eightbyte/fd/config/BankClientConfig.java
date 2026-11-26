@@ -1,4 +1,3 @@
-
 package com.eightbyte.fd.config;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -12,21 +11,15 @@ import java.time.Duration;
 @Configuration
 public class BankClientConfig {
 
-    @Value("${bank.base-url}")
-    private String bankClientBaseUrl;
-
-    @Value("${bank.connect-timeout:1s}")
-    private Duration connectTimeout;
-
-    @Value("${bank.read-timeout:2s}")
-    private Duration readTimeout;
-
+    // HTTP client for the bank. URL and timeouts come from application.yaml (bank.*).
     @Bean
-    public RestClient bankRestClient(RestClient.Builder builder) {
-
-        SimpleClientHttpRequestFactory requestFactory =
-                new SimpleClientHttpRequestFactory();
-
+    public RestClient bankRestClient(
+            RestClient.Builder builder,
+            @Value("${bank.base-url}") String bankClientBaseUrl,
+            @Value("${bank.connect-timeout}") Duration connectTimeout,
+            @Value("${bank.read-timeout}") Duration readTimeout
+    ) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(connectTimeout);
         requestFactory.setReadTimeout(readTimeout);
 

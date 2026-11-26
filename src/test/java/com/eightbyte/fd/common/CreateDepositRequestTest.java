@@ -50,18 +50,7 @@ class CreateDepositRequestTest {
                 errorsOf(request("   ", "501234567890", 25000, 12)));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"", "12345678", "1234567890123456789", "5012345678AB", "5012 3456 7890"})
-    void sourceAccountMustBe9To18Digits(String sourceAccount) {
-        assertEquals(Map.of("sourceAccount", "Source account must be 9 to 18 digits"),
-                errorsOf(request("CUST-1001", sourceAccount, 25000, 12)));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"123456789", "123456789012345678"})
-    void sourceAccountOf9And18DigitsIsAccepted(String sourceAccount) {
-        assertTrue(errorsOf(request("CUST-1001", sourceAccount, 25000, 12)).isEmpty());
-    }
+    // sourceAccount format (9 to 18 digits) is checked in DepositService, so it is tested in DepositServiceTest.
 
     @ParameterizedTest
     @ValueSource(ints = {3, 5, 61})
