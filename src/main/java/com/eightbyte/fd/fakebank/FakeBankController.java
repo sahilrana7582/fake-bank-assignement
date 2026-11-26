@@ -1,16 +1,15 @@
 package com.eightbyte.fd.fakebank;
 
-
-import com.eightbyte.fd.common.DepositRequest;
-import com.eightbyte.fd.common.enums.ErrorType;
-import com.eightbyte.fd.common.exception.CommonApiException;
 import com.eightbyte.fd.fakebank.model.FakeBankDepositModel;
 import com.eightbyte.fd.fakebank.model.FakeBankResponse;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/fake-bank")
@@ -18,31 +17,17 @@ public class FakeBankController {
 
     private final FakeBankLedger fakeBankLedger;
 
-    public FakeBankController(FakeBankLedger fakeBankLedger){
+    public FakeBankController(FakeBankLedger fakeBankLedger) {
         this.fakeBankLedger = fakeBankLedger;
     }
 
+    @PostMapping(value = "/fd", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<FakeBankResponse> createBankFd(@RequestBody FakeBankDepositModel request) {
+        return ResponseEntity.ok(fakeBankLedger.save(request));
+    }
 
-    @RequestMapping(
-            value = "/fd",
-            method = RequestMethod.POST,
-            consumes = MediaType.APPLICATION_JSON_VALUE
-    )
-    public ResponseEntity<FakeBankResponse> createBankFd(
-            @RequestHeader("Idempotency-Key") String idempotencyKey,
-            @RequestHeader("X-Client-Id") String clientId,
-            @RequestBody DepositRequest depositRequest
-    ){
-        if(idempotencyKey == null || idempotencyKey.isBlank() || clientId == null || clientId.isBlank()){
-            throw new CommonApiException(
-                    ErrorType.INVALID_REQUEST,
-                    "Required headers are not provided",
-                    "SOFT",
-                    "",
-                    List.of()
-            );
-        }
-
-        return ResponseEntity.ok(new FakeBankResponse());
+    @GetMapping("/transactions/{transactionRef}")
+    public ResponseEntity<FakeBankResponse> getTransaction(@PathVariable String transactionRef) {
+        return ResponseEntity.ok(fakeBankLedger.getTransaction(transactionRef));
     }
 }

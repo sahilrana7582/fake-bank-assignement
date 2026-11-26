@@ -13,9 +13,9 @@ public class GlobalExceptionHandler {
             CommonApiException ex
     ) {
         ErrorResponse response = new ErrorResponse(
-                ex.getReasonCode().getRejectType(),
+                ex.getReasonCode().name(),
                 ex.getMessage(),
-                ex.getRejectType(),
+                ex.getReasonCode().getRejectType(),
                 ex.getTransactionRef(),
                 ex.getErrors()
         );
