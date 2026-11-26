@@ -4,6 +4,8 @@ import com.eightbyte.fd.common.enums.ErrorType;
 import com.eightbyte.fd.common.exception.CommonApiException;
 import com.eightbyte.fd.connector.model.BankCreateFdRequest;
 import com.eightbyte.fd.connector.model.BankFdResponse;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
 import org.springframework.http.MediaType;
@@ -23,6 +25,9 @@ public class BankConnector {
 
     private final RestClient bankRestClient;
 
+    // Wraps EVERY bank call. When open, we answer BANK_UNAVAILABLE at once without calling the bank.
+    private final CircuitBreaker bankCircuitBreaker;
+
     // Status reads are safe to repeat, so they are retried once on a connection failure (PDF Part 4).
     // The create call never uses this retry: it moves money.
     private final Retry statusReadRetry = Retry.of("bankStatusRead", RetryConfig.custom()
@@ -30,22 +35,26 @@ public class BankConnector {
             .retryOnException(BankConnector::isConnectionFailure)
             .build());
 
-    public BankConnector(RestClient bankRestClient) {
+    public BankConnector(RestClient bankRestClient, CircuitBreaker bankCircuitBreaker) {
         this.bankRestClient = bankRestClient;
+        this.bankCircuitBreaker = bankCircuitBreaker;
     }
 
     /**
      * Asks the bank for the status of a transaction: GET /transactions/{transactionRef}.
      *
      * @return the bank's answer (SUCCESS or FAILED), or empty if the bank does not know this transactionRef (404)
-     * @throws CommonApiException BANK_UNAVAILABLE if the bank is down (503), unreachable or too slow
+     * @throws CommonApiException BANK_UNAVAILABLE if the bank is down (503), unreachable, too slow,
+     *                            or the circuit breaker is open
      */
     public Optional<BankFdResponse> getTransaction(String transactionRef) {
         try {
-            return Optional.of(statusReadRetry.executeSupplier(() -> fetchTransaction(transactionRef)));
+            // Retry -> circuit breaker -> HTTP call: every attempt is counted by the circuit breaker.
+            return Optional.of(statusReadRetry.executeSupplier(() ->
+                    bankCircuitBreaker.executeSupplier(() -> fetchTransaction(transactionRef))));
         } catch (HttpClientErrorException.NotFound e) {
             return Optional.empty();
-        } catch (RestClientException e) {
+        } catch (CallNotPermittedException | RestClientException e) {
             throw bankUnavailable(transactionRef);
         }
     }
@@ -56,17 +65,21 @@ public class BankConnector {
      * @return the bank's answer: SUCCESS (with fdAccountNumber) or FAILED (with reason, e.g. INSUFFICIENT_FUNDS)
      * @throws CommonApiException DUPLICATE_TRANSACTION if the bank already processed this transactionRef (409);
      *                            REQUEST_TIMEOUT if the bank did not answer in time (the FD may already exist);
-     *                            BANK_UNAVAILABLE if the bank is down (503) or could not be reached
+     *                            BANK_UNAVAILABLE if the bank is down (503), could not be reached,
+     *                            or the circuit breaker is open
      */
     public BankFdResponse createFd(BankCreateFdRequest request) {
         String transactionRef = request.transactionRef();
         try {
-            return bankRestClient.post()
+            // Circuit breaker only, no retry.
+            return bankCircuitBreaker.executeSupplier(() -> bankRestClient.post()
                     .uri("/fd")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(request)
                     .retrieve()
-                    .body(BankFdResponse.class);
+                    .body(BankFdResponse.class));
+        } catch (CallNotPermittedException e) {
+            throw bankUnavailable(transactionRef);
         } catch (HttpClientErrorException.Conflict e) {
             throw new CommonApiException(
                     ErrorType.DUPLICATE_TRANSACTION,
