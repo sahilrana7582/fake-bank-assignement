@@ -2,6 +2,7 @@ package com.eightbyte.fd.controller;
 
 import com.eightbyte.fd.common.CreateDepositRequest;
 import com.eightbyte.fd.common.DepositResponse;
+import com.eightbyte.fd.logging.RequestLog;
 import com.eightbyte.fd.service.DepositService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -32,6 +33,7 @@ public class DepositController {
             @Valid @RequestBody CreateDepositRequest request
     ) {
         DepositResponse response = depositService.createDeposit(clientId, idempotencyKey, request);
+        RequestLog.record(response.transactionRef(), response.status());
 
         // PENDING: the bank did not answer in time, the caller checks again later -> 202 Accepted.
         HttpStatus status = "PENDING".equals(response.status()) ? HttpStatus.ACCEPTED : HttpStatus.OK;
@@ -40,6 +42,8 @@ public class DepositController {
 
     @GetMapping("/{transactionRef}")
     public ResponseEntity<DepositResponse> getDeposit(@PathVariable String transactionRef) {
-        return ResponseEntity.ok(depositService.getDeposit(transactionRef));
+        DepositResponse response = depositService.getDeposit(transactionRef);
+        RequestLog.record(response.transactionRef(), response.status());
+        return ResponseEntity.ok(response);
     }
 }

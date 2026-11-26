@@ -3,6 +3,7 @@ package com.eightbyte.fd.common.exception;
 import com.eightbyte.fd.common.ErrorResponse;
 import com.eightbyte.fd.common.ValidationError;
 import com.eightbyte.fd.common.enums.ErrorType;
+import com.eightbyte.fd.logging.RequestLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -76,6 +77,8 @@ public class GlobalExceptionHandler {
 
     private static ResponseEntity<ErrorResponse> error(ErrorType errorType, HttpStatusCode status, String message,
                                                        String transactionRef, List<Object> errors) {
+        RequestLog.record(transactionRef, errorType.name());
+
         ErrorResponse body = new ErrorResponse(
                 errorType.name(),
                 message,
