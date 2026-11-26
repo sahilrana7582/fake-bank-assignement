@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: fixed-deposit-application
+
+server:
+  port: 8080
+
+# The bank we call. The fake bank lives inside this same app, so by default we
+# call ourselves over HTTP on our own port.
+bank:
+  base-url: http://localhost:${server.port:8080}/fake-bank
+  connect-timeout: 1s
+  read-timeout: 2s
+  circuit-breaker:
+    failure-threshold: 5     # consecutive failed bank calls (503 / timeout / connection error)
+    open-duration: 30s       # how long we stop calling the bank once the circuit opens
+
+deposit:
+  min-amount: 10
+
+# Behaviour of the in-app fake bank (package com.eightbyte.fd.fakebank).
+fake-bank:
+  slow-response-delay: 5s    # amount 999: record SUCCESS, then wait this long before answering
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
