@@ -5,7 +5,7 @@ import com.eightbyte.fd.common.exception.CommonApiException;
 import com.eightbyte.fd.fakebank.model.FakeBankCreateFdRequest;
 import com.eightbyte.fd.fakebank.model.FakeBankFdResponse;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.List;
@@ -13,8 +13,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-@Component
-public class FakeBankLedger {
+@Service
+public class FakeBankService {
 
     // Test amounts from the assignment that change how the fake bank behaves.
     private static final Integer INSUFFICIENT_FUNDS_AMOUNT = 13;
@@ -31,7 +31,7 @@ public class FakeBankLedger {
     // Source of FD account numbers. AtomicLong so concurrent requests never get the same number.
     private final AtomicLong fdAccountSequence = new AtomicLong(9_000_001_000L);
 
-    public FakeBankLedger(@Value("${fake-bank.slow-response-delay}") Duration slowResponseDelay) {
+    public FakeBankService(@Value("${fake-bank.slow-response-delay}") Duration slowResponseDelay) {
         this.slowResponseDelay = slowResponseDelay;
     }
 

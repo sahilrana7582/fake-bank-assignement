@@ -15,19 +15,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/fake-bank")
 public class FakeBankController {
 
-    private final FakeBankLedger fakeBankLedger;
+    private final FakeBankService fakeBankService;
 
-    public FakeBankController(FakeBankLedger fakeBankLedger) {
-        this.fakeBankLedger = fakeBankLedger;
+    public FakeBankController(FakeBankService fakeBankService) {
+        this.fakeBankService = fakeBankService;
     }
 
     @PostMapping(value = "/fd", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<FakeBankFdResponse> createBankFd(@RequestBody FakeBankCreateFdRequest request) {
-        return ResponseEntity.ok(fakeBankLedger.save(request));
+        return ResponseEntity.ok(fakeBankService.save(request));
     }
 
     @GetMapping("/transactions/{transactionRef}")
     public ResponseEntity<FakeBankFdResponse> getTransaction(@PathVariable String transactionRef) {
-        return ResponseEntity.ok(fakeBankLedger.getTransaction(transactionRef));
+        return ResponseEntity.ok(fakeBankService.getTransaction(transactionRef));
     }
 }

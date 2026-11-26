@@ -18,15 +18,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class FakeBankLedgerTest {
+class FakeBankServiceTest {
 
     private static final String TRANSACTION_REF = "FD1a2b3c4d5e6f7a8b9c";
 
-    private final FakeBankLedger ledger = new FakeBankLedger(Duration.ZERO);
+    private final FakeBankService fakeBankService = new FakeBankService(Duration.ZERO);
 
     @Test
     void saveReturnsSuccessWithFdAccountNumber() {
-        FakeBankFdResponse response = ledger.save(request(TRANSACTION_REF, 25000));
+        FakeBankFdResponse response = fakeBankService.save(request(TRANSACTION_REF, 25000));
 
         assertEquals(TRANSACTION_REF, response.transactionRef());
         assertEquals("SUCCESS", response.status());
@@ -36,82 +36,82 @@ class FakeBankLedgerTest {
 
     @Test
     void saveWithRepeatedTransactionRefThrowsDuplicate() {
-        ledger.save(request(TRANSACTION_REF, 25000));
+        fakeBankService.save(request(TRANSACTION_REF, 25000));
 
         CommonApiException ex = assertThrows(CommonApiException.class,
-                () -> ledger.save(request(TRANSACTION_REF, 25000)));
+                () -> fakeBankService.save(request(TRANSACTION_REF, 25000)));
 
         assertEquals(ErrorType.DUPLICATE_TRANSACTION, ex.getReasonCode());
     }
 
     @Test
     void repeatedSaveKeepsTheFirstTransaction() {
-        FakeBankFdResponse first = ledger.save(request(TRANSACTION_REF, 25000));
+        FakeBankFdResponse first = fakeBankService.save(request(TRANSACTION_REF, 25000));
 
-        assertThrows(CommonApiException.class, () -> ledger.save(request(TRANSACTION_REF, 25000)));
+        assertThrows(CommonApiException.class, () -> fakeBankService.save(request(TRANSACTION_REF, 25000)));
 
-        assertEquals(Optional.of(first), ledger.find(TRANSACTION_REF));
+        assertEquals(Optional.of(first), fakeBankService.find(TRANSACTION_REF));
     }
 
     @Test
     void amount13IsFailedInsufficientFundsAndIsSaved() {
-        FakeBankFdResponse response = ledger.save(request(TRANSACTION_REF, 13));
+        FakeBankFdResponse response = fakeBankService.save(request(TRANSACTION_REF, 13));
 
         assertEquals("FAILED", response.status());
         assertEquals("INSUFFICIENT_FUNDS", response.reason());
         assertNull(response.fdAccountNumber());
-        assertEquals(Optional.of(response), ledger.find(TRANSACTION_REF));
+        assertEquals(Optional.of(response), fakeBankService.find(TRANSACTION_REF));
     }
 
     @Test
     void amount500ThrowsBankUnavailableAndSavesNothing() {
         CommonApiException ex = assertThrows(CommonApiException.class,
-                () -> ledger.save(request(TRANSACTION_REF, 500)));
+                () -> fakeBankService.save(request(TRANSACTION_REF, 500)));
 
         assertEquals(ErrorType.BANK_UNAVAILABLE, ex.getReasonCode());
-        assertTrue(ledger.find(TRANSACTION_REF).isEmpty());
+        assertTrue(fakeBankService.find(TRANSACTION_REF).isEmpty());
     }
 
     @Test
     void amount999IsSavedAsSuccessBeforeTheSlowAnswer() throws Exception {
-        FakeBankLedger slowLedger = new FakeBankLedger(Duration.ofSeconds(1));
+        FakeBankService slowService = new FakeBankService(Duration.ofSeconds(1));
 
         CompletableFuture<FakeBankFdResponse> answer =
-                CompletableFuture.supplyAsync(() -> slowLedger.save(request(TRANSACTION_REF, 999)));
+                CompletableFuture.supplyAsync(() -> slowService.save(request(TRANSACTION_REF, 999)));
 
         // While the bank is still waiting to answer, the FD is already saved as SUCCESS.
-        await().atMost(Duration.ofMillis(500)).until(() -> slowLedger.find(TRANSACTION_REF).isPresent());
+        await().atMost(Duration.ofMillis(500)).until(() -> slowService.find(TRANSACTION_REF).isPresent());
         assertFalse(answer.isDone());
-        assertEquals("SUCCESS", slowLedger.find(TRANSACTION_REF).get().status());
+        assertEquals("SUCCESS", slowService.find(TRANSACTION_REF).get().status());
 
         // After the delay, the answer arrives with the same saved body.
-        assertEquals(slowLedger.find(TRANSACTION_REF).get(), answer.get());
+        assertEquals(slowService.find(TRANSACTION_REF).get(), answer.get());
     }
 
     @Test
     void getTransactionReturnsTheSavedBody() {
-        FakeBankFdResponse saved = ledger.save(request(TRANSACTION_REF, 25000));
+        FakeBankFdResponse saved = fakeBankService.save(request(TRANSACTION_REF, 25000));
 
-        assertEquals(saved, ledger.getTransaction(TRANSACTION_REF));
+        assertEquals(saved, fakeBankService.getTransaction(TRANSACTION_REF));
     }
 
     @Test
     void getTransactionThrowsNotFoundForUnknownTransactionRef() {
         CommonApiException ex = assertThrows(CommonApiException.class,
-                () -> ledger.getTransaction("FD000000000000000000"));
+                () -> fakeBankService.getTransaction("FD000000000000000000"));
 
         assertEquals(ErrorType.NOT_FOUND, ex.getReasonCode());
     }
 
     @Test
     void findReturnsEmptyForUnknownTransactionRef() {
-        assertTrue(ledger.find("FD000000000000000000").isEmpty());
+        assertTrue(fakeBankService.find("FD000000000000000000").isEmpty());
     }
 
     @Test
     void eachSuccessGetsAUniqueFdAccountNumber() {
-        FakeBankFdResponse first = ledger.save(request("FD000000000000000001", 25000));
-        FakeBankFdResponse second = ledger.save(request("FD000000000000000002", 25000));
+        FakeBankFdResponse first = fakeBankService.save(request("FD000000000000000001", 25000));
+        FakeBankFdResponse second = fakeBankService.save(request("FD000000000000000002", 25000));
 
         assertNotEquals(first.fdAccountNumber(), second.fdAccountNumber());
     }

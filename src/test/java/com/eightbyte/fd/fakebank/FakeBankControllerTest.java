@@ -17,14 +17,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(FakeBankController.class)
-@Import(FakeBankLedger.class)
+@Import(FakeBankService.class)
 class FakeBankControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
-    private FakeBankLedger fakeBankLedger;
+    private FakeBankService fakeBankService;
 
     @Test
     void createReturnsSuccessWithFdAccountNumber() throws Exception {
@@ -62,7 +62,7 @@ class FakeBankControllerTest {
                 .andExpect(jsonPath("$.reason").value("INSUFFICIENT_FUNDS"))
                 .andExpect(jsonPath("$.fdAccountNumber").doesNotExist());
 
-        assertTrue(fakeBankLedger.find("FD000000000000000013").isPresent());
+        assertTrue(fakeBankService.find("FD000000000000000013").isPresent());
     }
 
     @Test
@@ -75,7 +75,7 @@ class FakeBankControllerTest {
                 .andExpect(jsonPath("$.rejectType").value("SOFT"))
                 .andExpect(jsonPath("$.transactionRef").value("FD000000000000000500"));
 
-        assertTrue(fakeBankLedger.find("FD000000000000000500").isEmpty());
+        assertTrue(fakeBankService.find("FD000000000000000500").isEmpty());
     }
 
     @Test
