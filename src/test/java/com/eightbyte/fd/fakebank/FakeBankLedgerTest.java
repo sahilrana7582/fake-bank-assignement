@@ -2,8 +2,8 @@ package com.eightbyte.fd.fakebank;
 
 import com.eightbyte.fd.common.enums.ErrorType;
 import com.eightbyte.fd.common.exception.CommonApiException;
-import com.eightbyte.fd.fakebank.model.FakeBankDepositModel;
-import com.eightbyte.fd.fakebank.model.FakeBankResponse;
+import com.eightbyte.fd.fakebank.model.FakeBankCreateFdRequest;
+import com.eightbyte.fd.fakebank.model.FakeBankFdResponse;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -26,7 +26,7 @@ class FakeBankLedgerTest {
 
     @Test
     void saveReturnsSuccessWithFdAccountNumber() {
-        FakeBankResponse response = ledger.save(request(TRANSACTION_REF, 25000));
+        FakeBankFdResponse response = ledger.save(request(TRANSACTION_REF, 25000));
 
         assertEquals(TRANSACTION_REF, response.transactionRef());
         assertEquals("SUCCESS", response.status());
@@ -46,7 +46,7 @@ class FakeBankLedgerTest {
 
     @Test
     void repeatedSaveKeepsTheFirstTransaction() {
-        FakeBankResponse first = ledger.save(request(TRANSACTION_REF, 25000));
+        FakeBankFdResponse first = ledger.save(request(TRANSACTION_REF, 25000));
 
         assertThrows(CommonApiException.class, () -> ledger.save(request(TRANSACTION_REF, 25000)));
 
@@ -55,7 +55,7 @@ class FakeBankLedgerTest {
 
     @Test
     void amount13IsFailedInsufficientFundsAndIsSaved() {
-        FakeBankResponse response = ledger.save(request(TRANSACTION_REF, 13));
+        FakeBankFdResponse response = ledger.save(request(TRANSACTION_REF, 13));
 
         assertEquals("FAILED", response.status());
         assertEquals("INSUFFICIENT_FUNDS", response.reason());
@@ -76,7 +76,7 @@ class FakeBankLedgerTest {
     void amount999IsSavedAsSuccessBeforeTheSlowAnswer() throws Exception {
         FakeBankLedger slowLedger = new FakeBankLedger(Duration.ofSeconds(1));
 
-        CompletableFuture<FakeBankResponse> answer =
+        CompletableFuture<FakeBankFdResponse> answer =
                 CompletableFuture.supplyAsync(() -> slowLedger.save(request(TRANSACTION_REF, 999)));
 
         // While the bank is still waiting to answer, the FD is already saved as SUCCESS.
@@ -90,7 +90,7 @@ class FakeBankLedgerTest {
 
     @Test
     void getTransactionReturnsTheSavedBody() {
-        FakeBankResponse saved = ledger.save(request(TRANSACTION_REF, 25000));
+        FakeBankFdResponse saved = ledger.save(request(TRANSACTION_REF, 25000));
 
         assertEquals(saved, ledger.getTransaction(TRANSACTION_REF));
     }
@@ -110,13 +110,13 @@ class FakeBankLedgerTest {
 
     @Test
     void eachSuccessGetsAUniqueFdAccountNumber() {
-        FakeBankResponse first = ledger.save(request("FD000000000000000001", 25000));
-        FakeBankResponse second = ledger.save(request("FD000000000000000002", 25000));
+        FakeBankFdResponse first = ledger.save(request("FD000000000000000001", 25000));
+        FakeBankFdResponse second = ledger.save(request("FD000000000000000002", 25000));
 
         assertNotEquals(first.fdAccountNumber(), second.fdAccountNumber());
     }
 
-    private static FakeBankDepositModel request(String transactionRef, int amount) {
-        return new FakeBankDepositModel(transactionRef, "CUST-1001", "501234567890", amount, 12);
+    private static FakeBankCreateFdRequest request(String transactionRef, int amount) {
+        return new FakeBankCreateFdRequest(transactionRef, "CUST-1001", "501234567890", amount, 12);
     }
 }

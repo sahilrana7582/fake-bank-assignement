@@ -3,7 +3,8 @@ package com.eightbyte.fd.common;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
-public record DepositRequest(
+// Body OUR API RECEIVES on POST /v1/deposits (from the customer app).
+public record CreateDepositRequest(
 
         @NotBlank(message = "Customer reference is required")
         String customerRef,

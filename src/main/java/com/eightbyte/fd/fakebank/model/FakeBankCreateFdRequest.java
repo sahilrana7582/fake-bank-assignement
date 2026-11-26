@@ -1,6 +1,7 @@
 package com.eightbyte.fd.fakebank.model;
 
-public record FakeBankDepositModel(
+// Body the fake bank RECEIVES on POST /fake-bank/fd.
+public record FakeBankCreateFdRequest(
         String transactionRef,
         String customerRef,
         String sourceAccount,

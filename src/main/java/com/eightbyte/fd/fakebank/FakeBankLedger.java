@@ -2,8 +2,8 @@ package com.eightbyte.fd.fakebank;
 
 import com.eightbyte.fd.common.enums.ErrorType;
 import com.eightbyte.fd.common.exception.CommonApiException;
-import com.eightbyte.fd.fakebank.model.FakeBankDepositModel;
-import com.eightbyte.fd.fakebank.model.FakeBankResponse;
+import com.eightbyte.fd.fakebank.model.FakeBankCreateFdRequest;
+import com.eightbyte.fd.fakebank.model.FakeBankFdResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -26,7 +26,7 @@ public class FakeBankLedger {
 
     // transactionRef -> the response the bank returned for it.
     // The status API must return this same body again, so this is all we need to keep.
-    private final ConcurrentHashMap<String, FakeBankResponse> transactions = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, FakeBankFdResponse> transactions = new ConcurrentHashMap<>();
 
     // Source of FD account numbers. AtomicLong so concurrent requests never get the same number.
     private final AtomicLong fdAccountSequence = new AtomicLong(9_000_001_000L);
@@ -44,21 +44,21 @@ public class FakeBankLedger {
      * @throws CommonApiException BANK_UNAVAILABLE for the bank-down amount (nothing is saved),
      *                            DUPLICATE_TRANSACTION if the transactionRef was already processed (nothing is changed)
      */
-    public FakeBankResponse save(FakeBankDepositModel transaction) {
-        FakeBankResponse response = validateTransaction(transaction);
+    public FakeBankFdResponse save(FakeBankCreateFdRequest request) {
+        FakeBankFdResponse response = validateTransaction(request);
 
-        if (transactions.putIfAbsent(transaction.transactionRef(), response) != null) {
+        if (transactions.putIfAbsent(request.transactionRef(), response) != null) {
             throw new CommonApiException(
                     ErrorType.DUPLICATE_TRANSACTION,
                     "Transaction already processed",
-                    transaction.transactionRef(),
+                    request.transactionRef(),
                     List.of()
             );
         }
 
         // Slow bank: the FD is already saved above, only the answer is late.
         // So even if the caller times out, the status API will find it as SUCCESS.
-        if (SLOW_RESPONSE_AMOUNT.equals(transaction.amount())) {
+        if (SLOW_RESPONSE_AMOUNT.equals(request.amount())) {
             waitBeforeAnswering();
         }
 
@@ -70,7 +70,7 @@ public class FakeBankLedger {
      *
      * @return the saved response, or empty if this transactionRef was never processed
      */
-    public Optional<FakeBankResponse> find(String transactionRef) {
+    public Optional<FakeBankFdResponse> find(String transactionRef) {
         return Optional.ofNullable(transactions.get(transactionRef));
     }
 
@@ -79,7 +79,7 @@ public class FakeBankLedger {
      *
      * @throws CommonApiException NOT_FOUND if this transactionRef was never processed
      */
-    public FakeBankResponse getTransaction(String transactionRef) {
+    public FakeBankFdResponse getTransaction(String transactionRef) {
         return find(transactionRef).orElseThrow(() -> new CommonApiException(
                 ErrorType.NOT_FOUND,
                 "Transaction not found",
@@ -91,24 +91,24 @@ public class FakeBankLedger {
     /**
      * Applies the test amounts and builds the response body.
      */
-    private FakeBankResponse validateTransaction(FakeBankDepositModel transaction) {
+    private FakeBankFdResponse validateTransaction(FakeBankCreateFdRequest request) {
 
         // Bank is down: answer 503 and record nothing.
-        if (BANK_DOWN_AMOUNT.equals(transaction.amount())) {
+        if (BANK_DOWN_AMOUNT.equals(request.amount())) {
             throw new CommonApiException(
                     ErrorType.BANK_UNAVAILABLE,
                     "Bank system is unavailable",
-                    transaction.transactionRef(),
+                    request.transactionRef(),
                     List.of()
             );
         }
 
         // Business rejection: still a 200 response, and it is saved so the status API can find it.
-        if (INSUFFICIENT_FUNDS_AMOUNT.equals(transaction.amount())) {
-            return new FakeBankResponse(transaction.transactionRef(), "FAILED", null, "INSUFFICIENT_FUNDS");
+        if (INSUFFICIENT_FUNDS_AMOUNT.equals(request.amount())) {
+            return new FakeBankFdResponse(request.transactionRef(), "FAILED", null, "INSUFFICIENT_FUNDS");
         }
 
-        return new FakeBankResponse(transaction.transactionRef(), "SUCCESS", nextFdAccountNumber(), null);
+        return new FakeBankFdResponse(request.transactionRef(), "SUCCESS", nextFdAccountNumber(), null);
     }
 
     /**

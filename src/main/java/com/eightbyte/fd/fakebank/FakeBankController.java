@@ -1,7 +1,7 @@
 package com.eightbyte.fd.fakebank;
 
-import com.eightbyte.fd.fakebank.model.FakeBankDepositModel;
-import com.eightbyte.fd.fakebank.model.FakeBankResponse;
+import com.eightbyte.fd.fakebank.model.FakeBankCreateFdRequest;
+import com.eightbyte.fd.fakebank.model.FakeBankFdResponse;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,12 +22,12 @@ public class FakeBankController {
     }
 
     @PostMapping(value = "/fd", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<FakeBankResponse> createBankFd(@RequestBody FakeBankDepositModel request) {
+    public ResponseEntity<FakeBankFdResponse> createBankFd(@RequestBody FakeBankCreateFdRequest request) {
         return ResponseEntity.ok(fakeBankLedger.save(request));
     }
 
     @GetMapping("/transactions/{transactionRef}")
-    public ResponseEntity<FakeBankResponse> getTransaction(@PathVariable String transactionRef) {
+    public ResponseEntity<FakeBankFdResponse> getTransaction(@PathVariable String transactionRef) {
         return ResponseEntity.ok(fakeBankLedger.getTransaction(transactionRef));
     }
 }
