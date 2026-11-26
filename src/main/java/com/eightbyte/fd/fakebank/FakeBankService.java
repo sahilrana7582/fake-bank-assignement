@@ -1,5 +1,6 @@
 package com.eightbyte.fd.fakebank;
 
+import com.eightbyte.fd.common.AccountMasker;
 import com.eightbyte.fd.common.enums.ErrorType;
 import com.eightbyte.fd.common.exception.CommonApiException;
 import com.eightbyte.fd.fakebank.model.FakeBankCreateFdRequest;
@@ -103,12 +104,17 @@ public class FakeBankService {
             );
         }
 
+        // Mask before saving: the bank never keeps the full account number.
+        String maskedSourceAccount = AccountMasker.mask(request.sourceAccount());
+
         // Business rejection: still a 200 response, and it is saved so the status API can find it.
         if (INSUFFICIENT_FUNDS_AMOUNT.equals(request.amount())) {
-            return new FakeBankFdResponse(request.transactionRef(), "FAILED", null, "INSUFFICIENT_FUNDS");
+            return new FakeBankFdResponse(
+                    request.transactionRef(), "FAILED", null, "INSUFFICIENT_FUNDS", maskedSourceAccount);
         }
 
-        return new FakeBankFdResponse(request.transactionRef(), "SUCCESS", nextFdAccountNumber(), null);
+        return new FakeBankFdResponse(
+                request.transactionRef(), "SUCCESS", nextFdAccountNumber(), null, maskedSourceAccount);
     }
 
     /**

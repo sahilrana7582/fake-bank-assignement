@@ -61,12 +61,12 @@ class BankConnectorTest {
         bank.expect(requestTo(STATUS_URL))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("""
-                        {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"SUCCESS","fdAccountNumber":"FD9000001234"}
+                        {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"SUCCESS","fdAccountNumber":"FD9000001234","maskedSourceAccount":"XXXXXXXX7890"}
                         """, MediaType.APPLICATION_JSON));
 
         Optional<BankFdResponse> result = bankConnector.getTransaction(TRANSACTION_REF);
 
-        assertEquals(Optional.of(new BankFdResponse(TRANSACTION_REF, "SUCCESS", "FD9000001234", null)), result);
+        assertEquals(Optional.of(new BankFdResponse(TRANSACTION_REF, "SUCCESS", "FD9000001234", null, "XXXXXXXX7890")), result);
         bank.verify();
     }
 
@@ -74,12 +74,12 @@ class BankConnectorTest {
     void getTransactionReturnsFailedWithReason() {
         bank.expect(requestTo(STATUS_URL))
                 .andRespond(withSuccess("""
-                        {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"FAILED","reason":"INSUFFICIENT_FUNDS"}
+                        {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"FAILED","reason":"INSUFFICIENT_FUNDS","maskedSourceAccount":"XXXXXXXX7890"}
                         """, MediaType.APPLICATION_JSON));
 
         Optional<BankFdResponse> result = bankConnector.getTransaction(TRANSACTION_REF);
 
-        assertEquals(Optional.of(new BankFdResponse(TRANSACTION_REF, "FAILED", null, "INSUFFICIENT_FUNDS")), result);
+        assertEquals(Optional.of(new BankFdResponse(TRANSACTION_REF, "FAILED", null, "INSUFFICIENT_FUNDS", "XXXXXXXX7890")), result);
         bank.verify();
     }
 
@@ -107,7 +107,7 @@ class BankConnectorTest {
     void getTransactionIsRetriedOnceOnConnectionFailure() {
         bank.expect(requestTo(STATUS_URL)).andRespond(withException(new ConnectException("Connection refused")));
         bank.expect(requestTo(STATUS_URL)).andRespond(withSuccess("""
-                {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"SUCCESS","fdAccountNumber":"FD9000001234"}
+                {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"SUCCESS","fdAccountNumber":"FD9000001234","maskedSourceAccount":"XXXXXXXX7890"}
                 """, MediaType.APPLICATION_JSON));
 
         Optional<BankFdResponse> result = bankConnector.getTransaction(TRANSACTION_REF);
@@ -150,24 +150,24 @@ class BankConnectorTest {
                          "sourceAccount":"501234567890","amount":25000,"tenureMonths":12}
                         """, JsonCompareMode.STRICT))
                 .andRespond(withSuccess("""
-                        {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"SUCCESS","fdAccountNumber":"FD9000001234"}
+                        {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"SUCCESS","fdAccountNumber":"FD9000001234","maskedSourceAccount":"XXXXXXXX7890"}
                         """, MediaType.APPLICATION_JSON));
 
         BankFdResponse response = bankConnector.createFd(createRequest());
 
-        assertEquals(new BankFdResponse(TRANSACTION_REF, "SUCCESS", "FD9000001234", null), response);
+        assertEquals(new BankFdResponse(TRANSACTION_REF, "SUCCESS", "FD9000001234", null, "XXXXXXXX7890"), response);
         bank.verify();
     }
 
     @Test
     void createFdReturnsFailedWithReason() {
         bank.expect(requestTo(CREATE_URL)).andRespond(withSuccess("""
-                {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"FAILED","reason":"INSUFFICIENT_FUNDS"}
+                {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"FAILED","reason":"INSUFFICIENT_FUNDS","maskedSourceAccount":"XXXXXXXX7890"}
                 """, MediaType.APPLICATION_JSON));
 
         BankFdResponse response = bankConnector.createFd(createRequest());
 
-        assertEquals(new BankFdResponse(TRANSACTION_REF, "FAILED", null, "INSUFFICIENT_FUNDS"), response);
+        assertEquals(new BankFdResponse(TRANSACTION_REF, "FAILED", null, "INSUFFICIENT_FUNDS", "XXXXXXXX7890"), response);
         bank.verify();
     }
 
@@ -258,7 +258,7 @@ class BankConnectorTest {
         // 4 failures, 1 success, 1 failure: never 5 failures IN A ROW.
         bank.expect(ExpectedCount.times(4), requestTo(CREATE_URL)).andRespond(withServiceUnavailable());
         bank.expect(requestTo(CREATE_URL)).andRespond(withSuccess("""
-                {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"SUCCESS","fdAccountNumber":"FD9000001234"}
+                {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"SUCCESS","fdAccountNumber":"FD9000001234","maskedSourceAccount":"XXXXXXXX7890"}
                 """, MediaType.APPLICATION_JSON));
         bank.expect(requestTo(CREATE_URL)).andRespond(withServiceUnavailable());
 
@@ -282,7 +282,7 @@ class BankConnectorTest {
 
         shortBank.expect(ExpectedCount.times(5), requestTo(CREATE_URL)).andRespond(withServiceUnavailable());
         shortBank.expect(requestTo(CREATE_URL)).andRespond(withSuccess("""
-                {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"SUCCESS","fdAccountNumber":"FD9000001234"}
+                {"transactionRef":"FD1a2b3c4d5e6f7a8b9c","status":"SUCCESS","fdAccountNumber":"FD9000001234","maskedSourceAccount":"XXXXXXXX7890"}
                 """, MediaType.APPLICATION_JSON));
 
         for (int i = 0; i < 5; i++) {

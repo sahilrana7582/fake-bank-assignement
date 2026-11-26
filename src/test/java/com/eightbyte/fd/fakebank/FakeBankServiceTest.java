@@ -116,6 +116,17 @@ class FakeBankServiceTest {
         assertNotEquals(first.fdAccountNumber(), second.fdAccountNumber());
     }
 
+    @Test
+    void bankStoresAndReturnsOnlyTheMaskedAccount() {
+        FakeBankFdResponse success = fakeBankService.save(request("FD000000000000000003", 25000));
+        FakeBankFdResponse failed = fakeBankService.save(request("FD000000000000000004", 13));
+
+        assertEquals("XXXXXXXX7890", success.maskedSourceAccount());
+        assertEquals("XXXXXXXX7890", failed.maskedSourceAccount());
+        // What the status API returns is the stored record: masked as well.
+        assertEquals("XXXXXXXX7890", fakeBankService.getTransaction("FD000000000000000003").maskedSourceAccount());
+    }
+
     private static FakeBankCreateFdRequest request(String transactionRef, int amount) {
         return new FakeBankCreateFdRequest(transactionRef, "CUST-1001", "501234567890", amount, 12);
     }

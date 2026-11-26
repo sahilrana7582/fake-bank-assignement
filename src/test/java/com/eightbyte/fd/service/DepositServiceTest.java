@@ -35,8 +35,8 @@ class DepositServiceTest {
     private static final String REF = "FD85aaa07b493936ae88";
     private static final String MASKED_ACCOUNT = "XXXXXXXX7890";
 
-    private static final BankFdResponse BANK_SUCCESS = new BankFdResponse(REF, "SUCCESS", "FD9000001234", null);
-    private static final BankFdResponse BANK_FAILED = new BankFdResponse(REF, "FAILED", null, "INSUFFICIENT_FUNDS");
+    private static final BankFdResponse BANK_SUCCESS = new BankFdResponse(REF, "SUCCESS", "FD9000001234", null, MASKED_ACCOUNT);
+    private static final BankFdResponse BANK_FAILED = new BankFdResponse(REF, "FAILED", null, "INSUFFICIENT_FUNDS", MASKED_ACCOUNT);
 
     private final BankConnector bankConnector = mock(BankConnector.class);
     private final DepositService depositService =
@@ -149,8 +149,8 @@ class DepositServiceTest {
 
         DepositResponse response = depositService.getDeposit(REF);
 
-        // maskedSourceAccount is null: the bank's status answer has no account and we store nothing.
-        assertEquals(new DepositResponse(REF, "SUCCESS", "FD9000001234", null, null), response);
+        // The masked account comes from the bank's record: we store nothing ourselves.
+        assertEquals(new DepositResponse(REF, "SUCCESS", "FD9000001234", null, MASKED_ACCOUNT), response);
     }
 
     @Test
@@ -159,7 +159,7 @@ class DepositServiceTest {
 
         DepositResponse response = depositService.getDeposit(REF);
 
-        assertEquals(new DepositResponse(REF, "FAILED", null, "INSUFFICIENT_FUNDS", null), response);
+        assertEquals(new DepositResponse(REF, "FAILED", null, "INSUFFICIENT_FUNDS", MASKED_ACCOUNT), response);
     }
 
     @Test

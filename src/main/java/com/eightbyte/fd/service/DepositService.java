@@ -50,12 +50,13 @@ public class DepositService {
         validate(clientId, idempotencyKey, request);
 
         String transactionRef = transactionRefGenerator.generate(clientId, idempotencyKey);
+        // Only needed for PENDING: every other answer carries the masked account recorded by the bank.
         String maskedSourceAccount = AccountMasker.mask(request.sourceAccount());
 
         // 1. Ask the bank first. If it already knows this transactionRef (a retry), return that result.
         Optional<BankFdResponse> existing = bankConnector.getTransaction(transactionRef);
         if (existing.isPresent()) {
-            return toDepositResponse(existing.get(), maskedSourceAccount);
+            return toDepositResponse(existing.get());
         }
 
         // 2. Not found: open the FD. This call is never retried.
@@ -68,12 +69,12 @@ public class DepositService {
         );
 
         try {
-            return toDepositResponse(bankConnector.createFd(createRequest), maskedSourceAccount);
+            return toDepositResponse(bankConnector.createFd(createRequest));
         } catch (CommonApiException e) {
             if (e.getReasonCode() == ErrorType.DUPLICATE_TRANSACTION) {
                 // Another request with the same key opened it between our check and our create: return its result.
                 return bankConnector.getTransaction(transactionRef)
-                        .map(found -> toDepositResponse(found, maskedSourceAccount))
+                        .map(DepositService::toDepositResponse)
                         .orElse(pending(transactionRef, maskedSourceAccount));
             }
             if (e.getReasonCode() == ErrorType.REQUEST_TIMEOUT) {
@@ -86,14 +87,14 @@ public class DepositService {
 
     /**
      * Status of a deposit, asked straight from the bank (GET /v1/deposits/{transactionRef}).
-     * maskedSourceAccount is null: the bank's status answer does not include the account, and we store nothing.
+     * The masked account comes from the bank's record: we store nothing ourselves.
      *
      * @throws CommonApiException NOT_FOUND (404) if the bank does not know this transactionRef,
      *                            BANK_UNAVAILABLE (503) if the bank cannot be asked
      */
     public DepositResponse getDeposit(String transactionRef) {
         return bankConnector.getTransaction(transactionRef)
-                .map(found -> toDepositResponse(found, null))
+                .map(DepositService::toDepositResponse)
                 .orElseThrow(() -> new CommonApiException(
                         ErrorType.NOT_FOUND,
                         "Transaction not found",
@@ -136,13 +137,13 @@ public class DepositService {
         return value == null || value.isBlank();
     }
 
-    private static DepositResponse toDepositResponse(BankFdResponse bankResponse, String maskedSourceAccount) {
+    private static DepositResponse toDepositResponse(BankFdResponse bankResponse) {
         return new DepositResponse(
                 bankResponse.transactionRef(),
                 bankResponse.status(),
                 bankResponse.fdAccountNumber(),
                 bankResponse.reason(),
-                maskedSourceAccount
+                bankResponse.maskedSourceAccount()
         );
     }
 

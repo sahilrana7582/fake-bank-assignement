@@ -35,6 +35,7 @@ class FakeBankControllerTest {
                 .andExpect(jsonPath("$.transactionRef").value("FD1a2b3c4d5e6f7a8b9c"))
                 .andExpect(jsonPath("$.status").value("SUCCESS"))
                 .andExpect(jsonPath("$.fdAccountNumber").value(matchesPattern("FD\\d{10}")))
+                .andExpect(jsonPath("$.maskedSourceAccount").value("XXXXXXXX7890"))
                 .andExpect(jsonPath("$.reason").doesNotExist());
     }
 
