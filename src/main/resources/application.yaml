@@ -1,6 +1,10 @@
 spring:
   application:
     name: fixed-deposit-application
+  jackson:
+    deserialization:
+      # Amount must be a whole number: reject 25000.5 instead of silently turning it into 25000.
+      accept-float-as-int: false
 
 server:
   port: 8080
